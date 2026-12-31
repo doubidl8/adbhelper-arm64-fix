@@ -112,6 +112,24 @@ sha256sum dist/<signed>.apk
 - 右上角「重启adb服务」：adb64 pid 23505 → 24006；勾「永远允许」后再重启 24006 → 24260，无弹窗，界面仍显示已连接 1 个设备。
 - `am force-stop` 后冷启动：app pid 24493，adb64 pid 24622 自动起并监听 5037，首页已连接，logcat 无 FATAL / 无 `Receiver not registered`。
 - 安装到手机的 APK sha256 与上面发布文件一致。
+- 连接另一台手机也验证过：从 112 用 app 连接 Xiaomi M2102J2SC（Android 13，adb TCP 5555）→ 手动授权后「刷新设备列表」显示「已连接2个设备 / M2102J2SC / 11.1.1.111:5555」+ 本机 emulator-5554；点进去设备信息页正常显示 Android 13、1080 x 2340、SM8250、11.23 GB RAM。前提见下面 FAQ：目标机 USB 调试开关要开着、并手动允许 112 的 key。
+
+## 常见问题
+
+**连另一台手机时 app 一直转圈，但两台手机 ping 得通？**
+
+多半是目标手机还没授权 112 的 adb key（在 112 的 `adb64 devices -l` 里目标机显示 `unauthorized`，`adb64 connect` 第一次会报 `failed to authenticate to ...`，之后再 connect 只回 `already connected`、状态仍是 unauthorized）。
+
+常见诱因：目标手机曾开过 `adb tcpip 5555`（`service.adb.tcp.port=5555` 还在、端口也通），但它的 **「USB 调试」总开关是关的**（`settings get global adb_enabled` 返回 0）。这时新 key 来了不会弹「允许 USB 调试吗」的授权框，app 就一直等、一直转圈。
+
+处理办法（2026-12-31 实测于 Xiaomi M2102J2SC / Android 13）：
+
+1. 在目标手机打开 设置 → 开发者选项 → **USB 调试**（或通过已授权的 adb 执行 `settings put global adb_enabled 1`）。
+2. 在 112 上重新连接：`adb disconnect <目标IP>:5555` 再 `adb connect <目标IP>:5555`（app 自带的 adb64 在 `/data/data/com.didjdk.adbhelper/files/adb64`，用 app 的 `HOME=.../files/home`；或者在目标机点允许后直接重试）。
+3. 目标手机会弹「允许 USB 调试吗？」→ 建议勾 **「永远允许这台计算机进行调试」** 再点「允许」；手动授权后确认 `adb64 devices -l` 里目标机变成 `device`。
+4. 回到 112 的 app 点右上角 ⋮ → **刷新设备列表**（列表不会自动更新），应显示「已连接2个设备」；点目标设备卡片能打开「设备信息」页。
+
+（注：用命令行 `adb connect` 手动连上的设备，app 界面也不会自动刷新列表，同样要点「刷新设备列表」。）
 
 ## 已知限制
 
