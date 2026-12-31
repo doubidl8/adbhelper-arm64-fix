@@ -131,28 +131,28 @@ sha256sum dist/<signed>.apk
 
 （注：用命令行 `adb connect` 手动连上的设备，app 界面也不会自动刷新列表，同样要点「刷新设备列表」。）
 
-**远程控制一直黑屏转圈？**
+**远程控制一直黑屏转圈？（v1.3.1 稳定版的已知问题；v1.4.0 已把甲壳虫里的远程控制换成 scrcpy 5.0.1）**
 
-**v1.3.1 稳定版**内置的仍是 scrcpy 1.18，有已知问题，**远程控制在目标机息屏后无法保持画面**。实测（魅族 21 Pro → Xiaomi M2102J2SC / Android 13，2026-12-31）：
+v1.3.1 内置的仍是 scrcpy 1.18，**远程控制在目标机息屏后无法保持画面**。实测（魅族 21 Pro → Xiaomi M2102J2SC / Android 13，2026-12-31）：
 
 - 远程控制启动时 scrcpy server 会唤醒目标机并能够显示其锁屏画面；但目标机约 10 秒无操作后自动变暗/息屏（Doze），画面随即冻结（停在息屏前最后一帧），稍后 app 报 `SocketException: Broken pipe`，`RemoteActivity` 剩黑屏/转圈。
-- 内置 1.18 的 `stay_awake` 只在插电时有效；直接换 scrcpy 4.1 server 会报 `The server version (4.1) does not match the client (1.18)`（4.1 的参数/协议都变了），不能单文件升级。
-- v1.3.1 只能规避：远程控制期间保持目标机解锁并保持操作（触摸/滑动 112 上的镜像画面可重置息屏计时）。
+- 内置 1.18 的 `stay_awake` 只在插电时有效；直接换 scrcpy 4.1 server 会报 `The server version (4.1) does not match the client (1.18)`（参数/协议都变了），不能单文件升级。
+- v1.3.1 只能规避：远程控制期间保持目标机解锁并保持操作。
 
-**新版本：远程控制已重写 → 配合 [v1.4.0-remote](https://github.com/doubidl8/adbhelper-arm64-fix/releases/tag/v1.4.0-remote) 的独立 App「ADB 远程控制」使用**
+**新版本 [v1.4.0-arm64-scrcpy501](https://github.com/doubidl8/adbhelper-arm64-fix/releases/tag/v1.4.0-arm64-scrcpy501)：把甲壳虫里的远程控制换成 scrcpy 5.0.1（单 APK，嵌入替换）**
 
-2027-01-01 起，远程控制改为独立的 Android 客户端 **「ADB 远程控制」**（基于开源 [scrcpy-android 5.0.1](https://github.com/xlzhen-940218/scrcpy-android-5.0.1) 的 fork，scrcpy 5.0.1 协议，GPL-3.0；源码：<https://github.com/doubidl8/scrcpy-android-adbhelper>）。甲壳虫改版本身继续负责连接 / 设备信息 / 文件，远程控制请用这个 App：
-
-- 下载：`adbhelper-remote-5.0.1-adbhelper1.apk`（13,511,617 B，SHA-256 `7BF26C956A861CEBE7A53A2E4A8A5677D296EB2B893219EAFF19418D6E197E2A`，包名 `org.las2mile.scrcpy`，versionName `5.0.1-adbhelper.1`）
-- 用法：安装并打开「ADB 远程控制」→ 在「被控设备 IP 与端口」填目标机 IP（如 `11.1.1.111`，传统 `adb tcpip 5555` 模式可省略端口）→ 点「全屏投屏」。第一次连某台目标机时，目标机会弹「允许 USB 调试吗？」，点允许即可。
-- 默认开启「保持活跃」：服务端每 4 秒调一次 `PowerManager.userActivity()` 模拟用户活动，**目标机不会再因无操作自动息屏**（原来的黑屏转圈问题解决）。实测（2027-01-01，112 魅族 21 Pro Android 16 → 111 Xiaomi M2102J2SC Android 13）：把目标机 `screen_off_timeout` 临时调成 15 秒做对照——旧版 15 秒后进入 Dozing；新版让目标机**连续 80 秒以上保持 Awake**（`mLastUserActivityTime` 每 ~4 秒刷新），期间停在锁屏界面也照样保活。
-- 已知问题：新进程**第一次点连接偶尔会等 30 秒超时**（logcat 里 server 部署卡在 exec 流），**再点一次即可成功**；其它机型/系统未验证。细节、改动与回滚见 [DSH-CHANGES.md](https://github.com/doubidl8/scrcpy-android-adbhelper/blob/main/DSH-CHANGES.md)。
-- 说明：本 App 沿用上游 scrcpy-android 的包名 `org.las2mile.scrcpy`（与上游原版不能共存，装过需先卸载）；它是独立重写的远程控制模块，**不是**替换甲壳虫 APK 内的文件。
+- **下载**：`adbhelper-1.4.0-arm64-scrcpy501.apk`（16,734,151 B，SHA-256 `3434DB7715B8EB6E4AA6F4D86FC49B5EAAEA8B2CBEB4AFB48BBECB62724FAE11`，versionName **1.4.0** / versionCode 18，包名仍是 `com.didjdk.adbhelper`）
+- **装法**：直接覆盖安装到 v1.3.1-arm64-sigbypass 上（同一 keystore 签名，数据保留；仍是自签名，装过官方版需先卸载）。
+- **用法不变**：甲壳虫里连上目标机 → 点设备卡片 → 「远程控制」→「连接」。此时启动的已是嵌入的 **scrcpy 5.0.1 客户端**（不再是 1.18）：`EmbedRemoteActivity` → 用甲壳虫自己的 adbkey 连目标机（111 已授权过则免重新授权）→ 推 5.0.1 server → 解码显示；**保持活跃默认常开**（server 每 4 秒调 `PowerManager.userActivity()`），目标机不再息屏冻结。
+- **实现**：fork 开源 [scrcpy-android 5.0.1](https://github.com/xlzhen-940218/scrcpy-android-5.0.1) 的客户端（[源码](https://github.com/doubidl8/scrcpy-android-adbhelper)，commit `baeecd9`，[DSH-CHANGES.md](https://github.com/doubidl8/scrcpy-android-adbhelper/blob/main/DSH-CHANGES.md)）→ 客户端类作为 classes2..10.dex 并入甲壳虫改版 APK；把 h0「连接」的 Intent 指向新 Activity `com.didjdk.adbhelper.embed.EmbedRemoteActivity`（manifest 已登记）；`assets/scrcpy_server` 换成 5.0.1 server（735,470 B）。甲壳虫旧的 1.18 远程类保留在 dex 中但不再被调用。
+- **实测**（2027-01-01，112 魅族 21 Pro → 111 Xiaomi M2102J2SC）：甲壳虫 UI 点「连接」→ 进入 `EmbedRemoteActivity` → `get-serialno → 11.1.1.111:5555` → server 部署成功（`SendAdbCommands res=0`）→ 显示 111 实时画面（1080x2340 / 2340x1080 随目标旋转）；把 111 `screen_off_timeout` 临时设 15000，空闲 30 秒仍 `Awake`、`mLastUserActivityTime` 每 ~4 秒被刷新。测完已恢复 300000。
+- **已知限制**：嵌入版目前只接了「连接→镜像显示→触控点击→保活」；设置页的「全屏显示 / 熄屏控制 / 兼容模式 / 导航栏位置」等选项尚未接入（固定 h264、码率读 UI 的 12 Mbps、原始分辨率、无音频）。仅支持 Wi-Fi ADB（USB OTG 的 serial 不是 host:port）。旧 1.18 远程的其余功能未逐一回归，其它机型未验证。
+- 说明：之前发布的 [v1.4.0-remote](https://github.com/doubidl8/adbhelper-arm64-fix/releases/tag/v1.4.0-remote)（独立 App「ADB 远程控制」，包名 `org.las2mile.scrcpy`）是同一套 5.0.1 客户端的独立打包版，**可不用装**；只要甲壳虫内替换就直接用 v1.4.0-arm64-scrcpy501 这一个 APK。
 
 ## 已知限制
 
 - **仅 arm64-v8a 设备**：adb accept4 补丁与自解压负载只有 aarch64；v7a 的 libadbhelper.so 未打补丁。x86/x86_64 设备不适用。
-- **仅针对 v1.3.1（versionCode 17）**：其他版本签名校验位置可能不同，未测。
+- **仅针对 v1.3.1（versionCode 17）与 v1.4.0 嵌入版（versionCode 18，在 v1.3.1 改版基础上重建）**：其他版本签名校验位置可能不同，未测。
 - 自签名 ≠ 官方签名，**不能覆盖安装官方版**；首次必须先卸载官方版（清应用数据）。之后用同一个 keystore 签的新改版可覆盖升级。
 - 依赖 app 进程运行 adb server：**未测试整机重启后的自启动**（改版不再依赖 root / KernelSU / service.d）。
 - 只在上述一台手机与系统上实测；其他厂商系统可能还有自己的「USB 安装拦截 / 后台限制」，未验证。安装被拦时检查系统的 USB 安装/USB 调试安全设置，或多次点「允许」。
