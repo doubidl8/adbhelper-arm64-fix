@@ -4,6 +4,8 @@
 >
 > **2026-12-31 更新：现在有免 root 的改版 APK 了 → 见 [方案一](#方案一免-root-改版-apk推荐) / [sigbypass/README.md](sigbypass/README.md)。**
 > 下面的 root 脚本方案仍然保留可用（方案二）。
+>
+> **2027-01-01 更新：远程控制已重写为独立 App「ADB 远程控制」（scrcpy 5.0.1 协议，支持 keep-active 保活，解决目标机息屏黑屏转圈）→ [v1.4.0-remote](https://github.com/doubidl8/adbhelper-arm64-fix/releases/tag/v1.4.0-remote) / [源码](https://github.com/doubidl8/scrcpy-android-adbhelper)。甲壳虫改版 v1.3.1 稳定版不变；远程控制用它。**
 
 A root workaround for [甲壳虫ADB助手](https://github.com/didjdk/adbhelper) (`com.didjdk.adbhelper` v1.3.1) stuck at “启动adb服务...” on 64-bit-only Android devices.
 
@@ -30,6 +32,7 @@ A root workaround for [甲壳虫ADB助手](https://github.com/didjdk/adbhelper) 
 - **实测**（魅族 21 Pro · Android 16，全新安装不恢复旧数据）：adb64 以 app 自身 uid 监听 `127.0.0.1:5037`；重启 adb 服务 pid 23505→24006→24260；冷启动正常，logcat 无 FATAL。
 - **限制**：仅 arm64-v8a；仅针对 v1.3.1（versionCode 17）；未测其他机型/系统；未测整机重启后的自启；未测恢复旧版数据。
 - 细节、签名校验绕过位置、构建脚本与回滚：[sigbypass/README.md](sigbypass/README.md)。
+- **远程控制**：v1.3.1 内置的 scrcpy 1.18 远程控制有「目标机约 10 秒无操作息屏→黑屏转圈」问题；请配合新发布的独立 App「ADB 远程控制」→ [v1.4.0-remote](https://github.com/doubidl8/adbhelper-arm64-fix/releases/tag/v1.4.0-remote)（详见 [sigbypass/README.md](sigbypass/README.md) 的 FAQ）。
 
 ## 方案二：root 脚本方案（旧）
 

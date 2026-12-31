@@ -131,14 +131,23 @@ sha256sum dist/<signed>.apk
 
 （注：用命令行 `adb connect` 手动连上的设备，app 界面也不会自动刷新列表，同样要点「刷新设备列表」。）
 
-**远程控制一直黑屏转圈？（当前版本已知问题）**
+**远程控制一直黑屏转圈？**
 
-当前版本内置的仍是 scrcpy 1.18，**远程控制在目标机息屏后无法保持画面**。实测（魅族 21 Pro → Xiaomi M2102J2SC / Android 13，2026-12-31）：
+**v1.3.1 稳定版**内置的仍是 scrcpy 1.18，有已知问题，**远程控制在目标机息屏后无法保持画面**。实测（魅族 21 Pro → Xiaomi M2102J2SC / Android 13，2026-12-31）：
 
 - 远程控制启动时 scrcpy server 会唤醒目标机并能够显示其锁屏画面；但目标机约 10 秒无操作后自动变暗/息屏（Doze），画面随即冻结（停在息屏前最后一帧），稍后 app 报 `SocketException: Broken pipe`，`RemoteActivity` 剩黑屏/转圈。
-- 也遇到过第一次点远程控制时 adb server 重启、`111:5555` 未连接（server 只剩 `emulator-5554`）的情况；退出远程控制 → 回首页重新连接目标机（列表显示「已连接2个设备」）→ 再进远程控制一般能出画面，但随后目标机息屏依然会冻结。
-- 目前只能规避：远程控制期间保持目标机解锁并保持操作（触摸/滑动 112 上的镜像画面可重置息屏计时）。内置 1.18 的 `stay_awake` 仅在插电时有效，直接换 4.1 server 会报版本不匹配，无法单文件升级。
-- **彻底修复计划在下一版**：重写远程控制模块，改用 scrcpy 4.1+ 协议的 Android 客户端（支持 `--keep-active` / 屏幕超时控制等）。这版先作为当前可用版本发布，不包含远程控制修复。
+- 内置 1.18 的 `stay_awake` 只在插电时有效；直接换 scrcpy 4.1 server 会报 `The server version (4.1) does not match the client (1.18)`（4.1 的参数/协议都变了），不能单文件升级。
+- v1.3.1 只能规避：远程控制期间保持目标机解锁并保持操作（触摸/滑动 112 上的镜像画面可重置息屏计时）。
+
+**新版本：远程控制已重写 → 配合 [v1.4.0-remote](https://github.com/doubidl8/adbhelper-arm64-fix/releases/tag/v1.4.0-remote) 的独立 App「ADB 远程控制」使用**
+
+2027-01-01 起，远程控制改为独立的 Android 客户端 **「ADB 远程控制」**（基于开源 [scrcpy-android 5.0.1](https://github.com/xlzhen-940218/scrcpy-android-5.0.1) 的 fork，scrcpy 5.0.1 协议，GPL-3.0；源码：<https://github.com/doubidl8/scrcpy-android-adbhelper>）。甲壳虫改版本身继续负责连接 / 设备信息 / 文件，远程控制请用这个 App：
+
+- 下载：`adbhelper-remote-5.0.1-adbhelper1.apk`（13,511,617 B，SHA-256 `7BF26C956A861CEBE7A53A2E4A8A5677D296EB2B893219EAFF19418D6E197E2A`，包名 `org.las2mile.scrcpy`，versionName `5.0.1-adbhelper.1`）
+- 用法：安装并打开「ADB 远程控制」→ 在「被控设备 IP 与端口」填目标机 IP（如 `11.1.1.111`，传统 `adb tcpip 5555` 模式可省略端口）→ 点「全屏投屏」。第一次连某台目标机时，目标机会弹「允许 USB 调试吗？」，点允许即可。
+- 默认开启「保持活跃」：服务端每 4 秒调一次 `PowerManager.userActivity()` 模拟用户活动，**目标机不会再因无操作自动息屏**（原来的黑屏转圈问题解决）。实测（2027-01-01，112 魅族 21 Pro Android 16 → 111 Xiaomi M2102J2SC Android 13）：把目标机 `screen_off_timeout` 临时调成 15 秒做对照——旧版 15 秒后进入 Dozing；新版让目标机**连续 80 秒以上保持 Awake**（`mLastUserActivityTime` 每 ~4 秒刷新），期间停在锁屏界面也照样保活。
+- 已知问题：新进程**第一次点连接偶尔会等 30 秒超时**（logcat 里 server 部署卡在 exec 流），**再点一次即可成功**；其它机型/系统未验证。细节、改动与回滚见 [DSH-CHANGES.md](https://github.com/doubidl8/scrcpy-android-adbhelper/blob/main/DSH-CHANGES.md)。
+- 说明：本 App 沿用上游 scrcpy-android 的包名 `org.las2mile.scrcpy`（与上游原版不能共存，装过需先卸载）；它是独立重写的远程控制模块，**不是**替换甲壳虫 APK 内的文件。
 
 ## 已知限制
 
