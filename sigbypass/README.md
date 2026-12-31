@@ -131,6 +131,16 @@ sha256sum dist/<signed>.apk
 
 （注：用命令行 `adb connect` 手动连上的设备，app 界面也不会自动刷新列表，同样要点「刷新设备列表」。）
 
+**远程控制一直黑屏转圈？**
+
+app v1.3.1 在启动「远程控制」时可能重启自己的 adb server；无线连接的设备（如 `11.1.1.111:5555`）不会跨 server 重启保留，新 server 里只剩本机 `emulator-5554`。如果 RemoteActivity 拿不到目标机连接，它不会重试，于是永远黑屏转圈（此时目标机上也没有 scrcpy 进程）。
+
+2026-12-31 实测（魅族 21 Pro 控制 Xiaomi M2102J2SC / Android 13）：
+1. 第一次点远程控制「连接」转圈时，app 的 adb server pid 变了，`adb64 devices -l` 只剩 `emulator-5554`；111 上没有 scrcpy 进程。
+2. 退出远程控制 → 回首页重新点「连接」直到列表显示「已连接2个设备」→ 再进 111 的远程控制点「连接」。这次 adb server 不再重启，111 上出现了 `com.genymobile.scrcpy.Server 1.18`；112 显示了 111 的锁屏画面（锁屏状态也能镜像）。
+
+所以黑屏转圈时：退出远程控制重来，确保「已连接2个设备」后再启动远程控制；画面出来若是锁屏，在 112 的镜像画面上滑解锁 111 即可。若重来仍不行，再看目标机屏幕是否亮着、111 上 `ps -A | grep scrcpy` 有没有进程。
+
 ## 已知限制
 
 - **仅 arm64-v8a 设备**：adb accept4 补丁与自解压负载只有 aarch64；v7a 的 libadbhelper.so 未打补丁。x86/x86_64 设备不适用。
