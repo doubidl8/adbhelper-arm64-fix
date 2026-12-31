@@ -1,7 +1,9 @@
 # 甲壳虫ADB助手 arm64 修复（纯 64 位 Android）
 
-> 社区绕行方案，**非官方**，需要 root（KernelSU / Magisk）。
-> 仅在 魅族 21 Pro · Android 16 · KernelSU · 甲壳虫ADB助手 v1.3.1 上完整实测。
+> 社区方案，**非官方**。只在 魅族 21 Pro · Android 16 · 甲壳虫ADB助手 v1.3.1 上完整实测。
+>
+> **2026-12-31 更新：现在有免 root 的改版 APK 了 → 见 [方案一](#方案一免-root-改版-apk推荐) / [sigbypass/README.md](sigbypass/README.md)。**
+> 下面的 root 脚本方案仍然保留可用（方案二）。
 
 A root workaround for [甲壳虫ADB助手](https://github.com/didjdk/adbhelper) (`com.didjdk.adbhelper` v1.3.1) stuck at “启动adb服务...” on 64-bit-only Android devices.
 
@@ -14,9 +16,22 @@ A root workaround for [甲壳虫ADB助手](https://github.com/didjdk/adbhelper) 
 ## 原因
 
 1. **v1.3.1 自带的 adb 是 32 位的。** APK 里的 `assets/adb`（解压后位于 `/data/data/com.didjdk.adbhelper/files/adb`）是 ARM 32 位 ELF（ELFCLASS32 / EM_ARM）。纯 64 位设备上 `ro.product.cpu.abilist` 只有 `arm64-v8a`、`abilist32` 为空，执行会报 `not executable: 32-bit ELF file`。
-2. **64 位 adb 放进应用后还有第二个坑。** 甲壳虫用常驻的 `/system/bin/sh`（q3）跑 adb 命令；adb server 刚起来约 0.5 秒就被回收，`adb connect` 输出 `error: protocol fault (couldn't read status): Connection reset by peer`，界面永远停在「正在连接」。
+2. **64 位 adb 放进应用后还有第二个坑：seccomp 不允许 `accept()`。** Android 给 untrusted app 的 seccomp 只允许 `accept4`，而 AOSP adb 的 `adb_socket_accept()` 用 `accept()`，所以 server 一收到第一个客户端就 **SIGSYS(31)** 退出（早期误以为是常驻 shell 把 server 回收了；实际 trace 看到的是 SIGSYS），界面永远停在「正在连接」。修复：把 `accept()` 改成 `accept4(..., SOCK_CLOEXEC)`，由 [doubidl8/android-sdk-tools-seccomp](https://github.com/doubidl8/android-sdk-tools-seccomp) CI 构建 aarch64 静态 adb。
+3. **改版 APK 还有一个坑：签名自校验。** 重打包/重签名后 app 启动约 0.3 秒自己 `finish()` 闪退；`ConnectActivity.onCreate`(native) → `b.s.m.s(apkPath)`(native) 会 `JarFile` 验签，并把 signer 证书 DER 交给 Java `b.s.m.I(byte[])` 算 SHA-1 与官方证书指纹比对。把该 native 入口第一条指令改成 `ret` 即可绕过（详见 [sigbypass/README.md](sigbypass/README.md)）。
 
-## 方案
+## 方案一：免 root 改版 APK（推荐）
+
+基于官方 v1.3.1（versionCode 17）重打包：`assets/adb` 换成自解压的 accept4 aarch64 adb，`lib/arm64-v8a/libadbhelper.so` 的签名校验入口改成 `ret` 跳过自校验，自签名。
+
+- **下载**：[v1.3.1-arm64-sigbypass release](https://github.com/doubidl8/adbhelper-arm64-fix/releases/tag/v1.3.1-arm64-sigbypass)
+  - 文件 `adbhelper-1.3.1-arm64-sigbypass.apk`（8,807,868 B）
+  - SHA-256 `74186C0ACFF0B1A071BC7A5B9E406107A996F9B738B57B19B0070C98715B0AA4`
+- **安装**：如果装过官方版，先卸载（签名不同不能覆盖，会清应用数据，重要数据先备份）；再安装本 APK。首次启动按提示允许 USB 调试（**建议勾选「永远允许这台计算机进行调试」**，否则重启 adb 服务会再弹）、同意隐私协议。之后首页显示已连接设备即可用；app 内「重启adb服务」实测可用。
+- **实测**（魅族 21 Pro · Android 16，全新安装不恢复旧数据）：adb64 以 app 自身 uid 监听 `127.0.0.1:5037`；重启 adb 服务 pid 23505→24006→24260；冷启动正常，logcat 无 FATAL。
+- **限制**：仅 arm64-v8a；仅针对 v1.3.1（versionCode 17）；未测其他机型/系统；未测整机重启后的自启；未测恢复旧版数据。
+- 细节、签名校验绕过位置、构建脚本与回滚：[sigbypass/README.md](sigbypass/README.md)。
+
+## 方案二：root 脚本方案（旧）
 
 | 位置 | 内容 |
 | --- | --- |
@@ -90,8 +105,9 @@ adb shell su -c "sh /data/local/tmp/adbhelper-arm64-fix/scripts/uninstall.sh"
 
 ## 依赖与致谢
 
-- [lzhiyong/android-sdk-tools](https://github.com/lzhiyong/android-sdk-tools) v37.0.0 — 静态 aarch64 adb（Apache-2.0；本仓库**不**分发二进制，只提供脚本与说明）
-- [didjdk/adbhelper](https://github.com/didjdk/adbhelper) — 甲壳虫ADB助手
+- [lzhiyong/android-sdk-tools](https://github.com/lzhiyong/android-sdk-tools) v37.0.0 — 静态 aarch64 adb（Apache-2.0）
+- [doubidl8/android-sdk-tools-seccomp](https://github.com/doubidl8/android-sdk-tools-seccomp) — accept4 补丁分支与 CI 构建；`sigbypass/` 的 release APK 内置这里编出的 aarch64 adb
+- [didjdk/adbhelper](https://github.com/didjdk/adbhelper) — 甲壳虫ADB助手（改版 APK 基于其官方 v1.3.1，版权归原作者）
 - AOSP adb（`packages/modules/adb`）
 
 ## 许可

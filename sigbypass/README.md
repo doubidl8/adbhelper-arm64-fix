@@ -1,0 +1,130 @@
+# 甲壳虫ADB助手 1.3.1 arm64 改版（免 root，已绕过签名自校验）
+
+> 非官方改版，基于官方 v1.3.1 做最小改动，仅供把旧版跑在纯 64 位 Android 设备上的兼容用途。
+> 原应用及其代码版权归 甲壳虫ADB助手（didjdk）所有；如原作者有异议会移除本改版。
+> 当前只在 **魅族 21 Pro · Android 16 (arm64-v8a only)** 上完整实测。
+
+## 下载
+
+**[adbhelper-1.3.1-arm64-sigbypass.apk](https://github.com/doubidl8/adbhelper-arm64-fix/releases/download/v1.3.1-arm64-sigbypass/adbhelper-1.3.1-arm64-sigbypass.apk)**
+
+- 大小：8,807,868 B
+- SHA-256：`74186C0ACFF0B1A071BC7A5B9E406107A996F9B738B57B19B0070C98715B0AA4`
+- 包名 `com.didjdk.adbhelper`，versionName `1.3.1`，versionCode `17`
+- 自签名证书：`CN=ADBHelper ARM64 Fix, O=community, C=CN`（SHA256 `7FCC953B7659C81BEAFD70906063EC0D1310BE096339C977CC4157B61BBCF1BC`）
+- 已通过 zipalign 与 APK 签名方案 v1/v2/v3 校验（uber-apk-signer 1.3.0）
+
+校验下载文件（Windows PowerShell）：
+
+```powershell
+Get-FileHash .\adbhelper-1.3.1-arm64-sigbypass.apk -Algorithm SHA256
+# 应为 74186C0ACFF0B1A071BC7A5B9E406107A996F9B738B57B19B0070C98715B0AA4
+```
+
+## 改了什么
+
+原版 APK 只改了两处：
+
+1. **`assets/adb`** → 自解压 shell 脚本 + 修好的 **accept4 aarch64 adb**（9,831,634 B）。首次运行时把后面附带的 aarch64 adb 写到 app 自己的 `files/adb64`，设置 `HOME`/`TMPDIR` 到 `files/home` 后 `exec` 它；server 进程属于 app 自身 uid，**不需要 root**。
+2. **`lib/arm64-v8a/libadbhelper.so`** → 偏移 `0x1dd80` 的 4 字节 `ff4305d1`（`sub sp, sp, #0x150`）改成 `c0035fd6`（`ret`）。这是 native 签名校验函数 `b.s.m.s` 的入口，直接返回以跳过签名自校验。
+
+其余文件与原版一致；`lib/armeabi-v7a/libadbhelper.so` 未改（所以 32 位设备不适用）。
+
+## 安装与首次使用
+
+1. **先备份需要的数据**（例如旧版里的连接记录）。本改版是自签名，和官方签名不同，**不能覆盖安装官方版**：要先卸载官方版，再安装本 APK（系统会清掉旧应用数据）。
+   - 有旧数据想保留的话可以先 `adb backup` 或应用内导出（如果可用）；本改版尚未测试恢复旧版数据。
+2. 启动后按系统提示：
+   - 「允许 USB 调试?」→ 建议先勾选 **「永远允许这台计算机进行调试」** 再点「允许」；否则每次重启 adb 服务可能都会再弹授权框。
+   - 「用户协议和隐私政策」→ 点「同意并继续」。
+3. 首页应显示「已连接1个设备 / 设备名 / emulator-5554」。右上角 ⋮ →「重启adb服务」应该可用且不再弹 USB 授权。
+
+`emulator-5554` 是 app 的 adb server 连本机 adbd 的自检项，正常。
+
+## 为什么需要这个改版
+
+### 1. 原版自带的 adb 是 32 位的
+
+v1.3.1 的 `assets/adb`（运行时解压到 `files/adb`）是 ARM 32 位 ELF。`ro.product.cpu.abilist` 只有 `arm64-v8a` 的纯 64 位设备执行会报 `not executable: 32-bit ELF file`，首页一直停在「启动adb服务...」。
+
+### 2. 换了 64 位 adb 还会被 seccomp 杀
+
+Android 给 untrusted app 的 seccomp 只允许 `accept4`，不允许 `accept()`；AOSP adb 的 `adb_socket_accept()` 用的正是 `accept()`。所以 server 一收到第一个客户端（`devices -l` / `connect`）就触发 **SIGSYS(31)** 整体退出，app 界面永远「正在连接」。
+
+修复：fork [lzhiyong/android-sdk-tools](https://github.com/lzhiyong/android-sdk-tools)，把 `adb_socket_accept()` 里的 `accept()` 换成 `accept4(..., SOCK_CLOEXEC)`（补丁 `patches/adb-seccomp-accept4.patch`），由 [doubidl8/android-sdk-tools-seccomp](https://github.com/doubidl8/android-sdk-tools-seccomp) 的 GitHub Actions 构建 aarch64 静态 adb。
+本改版内置的那份 adb：9,831,200 B，SHA-256 `500F9B7C86F885DE0A39CE49093C242520615E7B35F01CE22DE677F33E2F0605`。
+
+### 3. 重打包会被签名自校验拦下
+
+任何重签名（实测**只重签名、assets 原封不动**的官方包也一样）都会在启动约 0.3 秒后自己 `finish()` 闪退，接着 `ConnectActivity.onDestroy` 的 `unregisterReceiver` 抛 `Receiver not registered`。
+
+Frida 动态定位到的链路（官方版）：
+
+```
+ConnectActivity.onCreate (native)
+  → b.s.m.s(String apkPath) (native, JNI 符号 Java_b_s_m_s__Ljava_lang_String_2)
+      → JarFile 打开自身 APK，读 AndroidManifest.xml / META-INF/MANIFEST.MF / KEY0.SF / KEY0.RSA 做 JAR 验签
+      → Java b.s.m.I(byte[]) 对 signer 证书 DER（785 字节）算 SHA-1
+      → 与官方证书指纹比对：FC93BD774657D41804E2D8846AA60476A2FFB0F9
+```
+
+重签后证书指纹变了 → 校验失败 → 调 `finish()`。把官方版的 `b.s.m.s` 临时 hook 成空操作后 app 仍正常前台存活，说明它是纯校验、跳过不影响功能。
+
+**绕过方式**：只把 `lib/arm64-v8a/libadbhelper.so` 里 `Java_b_s_m_s__Ljava_lang_String_2` 入口第一条指令改成 `ret`（文件偏移/虚拟地址均为 `0x1dd80`；`ff4305d1` → `c0035fd6`）。函数直接返回，不读 APK 也不算摘要。
+
+验证：
+- 改版进程里读 `libadbhelper.so` 基址 + `0x1dd80` 得到 `c0035fd6fc6f0fa9`；
+- 启动期间 `b.s.m.I` 与 `Activity.finish` 的 hook 均 0 次触发；
+- 全新安装（不恢复旧数据）app 正常停留在 ConnectActivity 并显示已连接 1 个设备。
+
+## 构建方法
+
+以下脚本在本仓库 `sigbypass/tools/`，路径按你的环境调整。
+
+```sh
+# 0) 自备：官方 base.apk（v1.3.1 / versionCode 17）、accept4 版 aarch64 adb（来自上面的 seccomp 仓库 CI 产物）
+#    以及 apksigner 或 uber-apk-signer、任意自己的签名 keystore。
+
+# 1) 生成自解压 assets/adb（shell 头 + ELF 载荷）
+python sigbypass/tools/make_selfextract.py accept4-adb assets-adb-selfextract
+
+# 2) 用官方 base.apk 替换 assets/adb，产出未签名 APK（去掉原 META-INF 签名）
+python sigbypass/tools/repack_apk.py official-base.apk assets-adb-selfextract unsigned-1.apk
+
+# 3) 给 lib/arm64-v8a/libadbhelper.so 打签名校验绕过补丁
+python sigbypass/tools/apply_sigbypass_patch.py unsigned-1.apk unsigned-2.apk
+
+# 4) 对齐 + 签名（例子，uber-apk-signer 1.3.0）
+java -jar uber-apk-signer-1.3.0.jar --apks unsigned-2.apk \
+  --ks your.keystore --ksAlias youralias --ksPass yourpass --ksKeyPass yourpass --out dist
+
+# 5) 自己校验
+java -jar uber-apk-signer-1.3.0.jar --onlyVerify --apks dist/<signed>.apk
+sha256sum dist/<signed>.apk
+```
+
+`apply_sigbypass_patch.py` 只改上述 4 字节，并会断言原始字节与长度匹配（arm64 库 1,799,592 B）。
+
+## 实测记录（2026-12-31，魅族 21 Pro · Android 16）
+
+- 卸载官方版 → `adb install` 本 APK 成功；**全新安装、不恢复旧数据**首次启动按提示点 USB 授权「允许」+「永远允许」+ 隐私协议「同意并继续」后，首页显示「已连接1个设备 / MEIZU_21_Pro / emulator-5554」。
+- app 自己从 assets 解出 `files/adb64`（accept4 aarch64 adb）和 `files/home`；`adb64` 以 app 自身 uid 监听 `127.0.0.1:5037`。
+- 右上角「重启adb服务」：adb64 pid 23505 → 24006；勾「永远允许」后再重启 24006 → 24260，无弹窗，界面仍显示已连接 1 个设备。
+- `am force-stop` 后冷启动：app pid 24493，adb64 pid 24622 自动起并监听 5037，首页已连接，logcat 无 FATAL / 无 `Receiver not registered`。
+- 安装到手机的 APK sha256 与上面发布文件一致。
+
+## 已知限制
+
+- **仅 arm64-v8a 设备**：adb accept4 补丁与自解压负载只有 aarch64；v7a 的 libadbhelper.so 未打补丁。x86/x86_64 设备不适用。
+- **仅针对 v1.3.1（versionCode 17）**：其他版本签名校验位置可能不同，未测。
+- 自签名 ≠ 官方签名，**不能覆盖安装官方版**；首次必须先卸载官方版（清应用数据）。之后用同一个 keystore 签的新改版可覆盖升级。
+- 依赖 app 进程运行 adb server：**未测试整机重启后的自启动**（改版不再依赖 root / KernelSU / service.d）。
+- 只在上述一台手机与系统上实测；其他厂商系统可能还有自己的「USB 安装拦截 / 后台限制」，未验证。安装被拦时检查系统的 USB 安装/USB 调试安全设置，或多次点「允许」。
+- 官方应用更新后请重装官方版；本改版不会跟着更新。
+- 修改 APK 与重新签名可能违反原应用的许可/条款，仅供个人兼容使用，请自行评估风险；如原作者要求会删除发布。
+
+## 相关链接
+
+- 原项目：[didjdk/adbhelper](https://github.com/didjdk/adbhelper)（issue #25、#20 为同类纯 64 位设备反馈）
+- root 脚本方案（旧）：本仓库根目录 [README](../README.md)
+- accept4 adb 的构建：[doubidl8/android-sdk-tools-seccomp](https://github.com/doubidl8/android-sdk-tools-seccomp)
