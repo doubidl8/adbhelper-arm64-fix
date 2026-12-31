@@ -141,12 +141,13 @@ v1.3.1 内置的仍是 scrcpy 1.18，**远程控制在目标机息屏后无法�
 
 **新版本 [v1.4.0-arm64-scrcpy501](https://github.com/doubidl8/adbhelper-arm64-fix/releases/tag/v1.4.0-arm64-scrcpy501)：把甲壳虫里的远程控制换成 scrcpy 5.0.1（单 APK，嵌入替换）**
 
-- **下载**：`adbhelper-1.4.0-arm64-scrcpy501.apk`（16,734,151 B，SHA-256 `77FD3E4B4E6ED1469D59B5C6A7F94EE6BB3B89EB5D446004B5DD41E789F8CBBE`，versionName **1.4.0** / versionCode 18，包名仍是 `com.didjdk.adbhelper`）
+- **下载**：`adbhelper-1.4.0-arm64-scrcpy501.apk`（16,738,247 B，SHA-256 `9BF4FEF0896BE01F71B55419F7A9209E58E804F1DE113BF0F995BE1C610E0E13`，versionName **1.4.0** / versionCode 18，包名仍是 `com.didjdk.adbhelper`）
+  - 2027-01-01 03:05 更新：接入**音频转发（默认开，raw PCM）**、全屏显示、画面比例、导航栏（悬浮/底部/不显示 → 返回/主页/多任务三键）、熄屏控制（调用 setDisplayPower(false)，但 **MIUI 实测没真正熄灭屏幕**，仅日志显示 turned off）；部署改用甲壳虫自己的 adb CLI（push/shell，setsid 脱离会话）+ 记住 serial 的 adb server 自愈。
 - **装法**：直接覆盖安装到 v1.3.1-arm64-sigbypass 上（同一 keystore 签名，数据保留；仍是自签名，装过官方版需先卸载）。
 - **用法不变**：甲壳虫里连上目标机 → 点设备卡片 → 「远程控制」→「连接」。此时启动的已是嵌入的 **scrcpy 5.0.1 客户端**（不再是 1.18）：`EmbedRemoteActivity` → 用甲壳虫自己的 adbkey 连目标机（111 已授权过则免重新授权）→ 推 5.0.1 server → 解码显示；**保持活跃默认常开**（server 每 4 秒调 `PowerManager.userActivity()`），目标机不再息屏冻结。
 - **实现**：fork 开源 [scrcpy-android 5.0.1](https://github.com/xlzhen-940218/scrcpy-android-5.0.1) 的客户端（[源码](https://github.com/doubidl8/scrcpy-android-adbhelper)，commit `baeecd9`，[DSH-CHANGES.md](https://github.com/doubidl8/scrcpy-android-adbhelper/blob/main/DSH-CHANGES.md)）→ 客户端类作为 classes2..10.dex 并入甲壳虫改版 APK；把 h0「连接」的 Intent 指向新 Activity `com.didjdk.adbhelper.embed.EmbedRemoteActivity`（manifest 已登记）；`assets/scrcpy_server` 换成 5.0.1 server（735,470 B）。甲壳虫旧的 1.18 远程类保留在 dex 中但不再被调用。
 - **实测**（2027-01-01，112 魅族 21 Pro → 111 Xiaomi M2102J2SC）：甲壳虫 UI 点「连接」→ 进入 `EmbedRemoteActivity` → `get-serialno → 11.1.1.111:5555` → server 部署成功（`SendAdbCommands res=0`）→ 显示 111 实时画面（1080x2340 / 2340x1080 随目标旋转）；把 111 `screen_off_timeout` 临时设 15000，空闲 30 秒仍 `Awake`、`mLastUserActivityTime` 每 ~4 秒被刷新。测完已恢复 300000。
-- **已知限制**：嵌入版目前只接了「连接→镜像显示→触控点击→保活」；设置页的「全屏显示 / 熄屏控制 / 兼容模式 / 导航栏位置」等选项尚未接入（固定 h264、码率读 UI 的 12 Mbps、原始分辨率、无音频）。仅支持 Wi-Fi ADB（USB OTG 的 serial 不是 host:port）。旧 1.18 远程的其余功能未逐一回归，其它机型未验证。
+- **已知限制**：嵌入版接了 连接→镜像显示→触控点击→保活 + 音频（默认开）+ 全屏显示 + 画面比例 + 导航栏（悬浮/底部/不显示）；**熄屏控制在 MIUI 上没生效**（server 日志 turned off，但屏幕仍亮）；兼容模式（旧版=截图轮询）未实现；固定 h264、码率读 UI 的 12 Mbps、maxSize 读 UI；仅支持 Wi-Fi ADB（USB OTG 的 serial 不是 host:port）。其它机型未验证。
 - 说明：之前发布的 [v1.4.0-remote](https://github.com/doubidl8/adbhelper-arm64-fix/releases/tag/v1.4.0-remote)（独立 App「ADB 远程控制」，包名 `org.las2mile.scrcpy`）是同一套 5.0.1 客户端的独立打包版，**可不用装**；只要甲壳虫内替换就直接用 v1.4.0-arm64-scrcpy501 这一个 APK。
 
 ## 已知限制
