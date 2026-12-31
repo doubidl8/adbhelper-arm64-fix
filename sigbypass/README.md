@@ -141,7 +141,7 @@ v1.3.1 内置的仍是 scrcpy 1.18，**远程控制在目标机息屏后无法�
 
 **新版本 [v1.4.0-arm64-scrcpy501](https://github.com/doubidl8/adbhelper-arm64-fix/releases/tag/v1.4.0-arm64-scrcpy501)：把甲壳虫里的远程控制换成 scrcpy 5.0.1（单 APK，嵌入替换）**
 
-- **下载**：`adbhelper-1.4.0-arm64-scrcpy501.apk`（16,734,151 B，SHA-256 `3434DB7715B8EB6E4AA6F4D86FC49B5EAAEA8B2CBEB4AFB48BBECB62724FAE11`，versionName **1.4.0** / versionCode 18，包名仍是 `com.didjdk.adbhelper`）
+- **下载**：`adbhelper-1.4.0-arm64-scrcpy501.apk`（16,734,151 B，SHA-256 `77FD3E4B4E6ED1469D59B5C6A7F94EE6BB3B89EB5D446004B5DD41E789F8CBBE`，versionName **1.4.0** / versionCode 18，包名仍是 `com.didjdk.adbhelper`）
 - **装法**：直接覆盖安装到 v1.3.1-arm64-sigbypass 上（同一 keystore 签名，数据保留；仍是自签名，装过官方版需先卸载）。
 - **用法不变**：甲壳虫里连上目标机 → 点设备卡片 → 「远程控制」→「连接」。此时启动的已是嵌入的 **scrcpy 5.0.1 客户端**（不再是 1.18）：`EmbedRemoteActivity` → 用甲壳虫自己的 adbkey 连目标机（111 已授权过则免重新授权）→ 推 5.0.1 server → 解码显示；**保持活跃默认常开**（server 每 4 秒调 `PowerManager.userActivity()`），目标机不再息屏冻结。
 - **实现**：fork 开源 [scrcpy-android 5.0.1](https://github.com/xlzhen-940218/scrcpy-android-5.0.1) 的客户端（[源码](https://github.com/doubidl8/scrcpy-android-adbhelper)，commit `baeecd9`，[DSH-CHANGES.md](https://github.com/doubidl8/scrcpy-android-adbhelper/blob/main/DSH-CHANGES.md)）→ 客户端类作为 classes2..10.dex 并入甲壳虫改版 APK；把 h0「连接」的 Intent 指向新 Activity `com.didjdk.adbhelper.embed.EmbedRemoteActivity`（manifest 已登记）；`assets/scrcpy_server` 换成 5.0.1 server（735,470 B）。甲壳虫旧的 1.18 远程类保留在 dex 中但不再被调用。
