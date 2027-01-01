@@ -139,7 +139,13 @@ v1.3.1 内置的仍是 scrcpy 1.18，**远程控制在目标机息屏后无法�
 - 内置 1.18 的 `stay_awake` 只在插电时有效；直接换 scrcpy 4.1 server 会报 `The server version (4.1) does not match the client (1.18)`（参数/协议都变了），不能单文件升级。
 - v1.3.1 只能规避：远程控制期间保持目标机解锁并保持操作。
 
-**新版本 [v1.4.0-arm64-scrcpy501](https://github.com/doubidl8/adbhelper-arm64-fix/releases/tag/v1.4.0-arm64-scrcpy501)：把甲壳虫里的远程控制换成 scrcpy 5.0.1（单 APK，嵌入替换）**
+**最新版本 [v1.4.1-arm64-scrcpy501](https://github.com/doubidl8/adbhelper-arm64-fix/releases/tag/v1.4.1-arm64-scrcpy501)：修 Android 13 / MIUI 打开约 6 秒后闪退（scrcpy 5.0.1 嵌入版）**
+
+- **下载**：`adbhelper-1.4.1-arm64-scrcpy501.apk`（16,742,401 B，SHA-256 `8848B6A7ED657036A79328D3139C300CADFEBFB32C68AFF5263CDADD8DA8660D`，versionName **1.4.1** / versionCode 19，包名仍是 `com.didjdk.adbhelper`）
+- 修了什么：Android 13 上甲壳虫启动时会用 `files/c.apk` 的 `com.didjdk.adbhelper.Check` 读自己 APK 的签名证书 SHA1 指纹跟官方比对；改版重签名（`AB6D8A4C…`）被判非官方 → 自己 finish（看起来就是闪退）。1.4.1 在 `MyApplication.onCreate` 挂 `SignFix` watcher，把甲壳虫写出的 `files/c.apk` 换成内置补丁版（Check 固定输出官方指纹 `FC93BD77…`），其它逻辑没动。111 实测 `EmbedSignFix: patched Check helper installed` 后正常存活；112（Android 16）本来不走这条检查（本轮离线未回归）。
+- 下面 1.4.0 的功能（远程控制 5.0.1、音频、全屏、画面比例、导航栏、熄屏控制）1.4.1 全保留；可直接覆盖安装。源码 fork 已到 commit `2cd3f54`。
+
+**v1.4.0 [v1.4.0-arm64-scrcpy501](https://github.com/doubidl8/adbhelper-arm64-fix/releases/tag/v1.4.0-arm64-scrcpy501)：把甲壳虫里的远程控制换成 scrcpy 5.0.1（单 APK，嵌入替换）**
 
 - **下载**：`adbhelper-1.4.0-arm64-scrcpy501.apk`（16,738,247 B，SHA-256 `9BF4FEF0896BE01F71B55419F7A9209E58E804F1DE113BF0F995BE1C610E0E13`，versionName **1.4.0** / versionCode 18，包名仍是 `com.didjdk.adbhelper`）
   - 2027-01-01 03:05 更新：接入**音频转发（默认开，raw PCM）**、全屏显示、画面比例、导航栏（悬浮/底部/不显示 → 返回/主页/多任务三键）、熄屏控制（**03:08 补测：实测生效**——111 的 SurfaceFlinger `powerMode` 变 Off 并持续 30 秒以上，镜像画面仍刷新，退出后恢复 On）；部署改用甲壳虫自己的 adb CLI（push/shell，setsid 脱离会话）+ 记住 serial 的 adb server 自愈。
